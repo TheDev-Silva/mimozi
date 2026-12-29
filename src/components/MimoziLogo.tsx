@@ -10,11 +10,11 @@ export function MumoziLogo() {
     <Link
       href="/"
       aria-label="Mumozi - Página inicial"
-      className="inline-flex items-center gap-3"
+      className="inline-flex items-center gap-3 "
     >
       {/* Símbolo animado */}
       <motion.div
-        className="flex h-12 w-12 items-center justify-center"
+        className="flex h-8 w-8 items-center justify-center"
         style={{
           backgroundColor: "#F5E3D6",
           border: "4px solid #83B5CC",
@@ -37,7 +37,7 @@ export function MumoziLogo() {
           width="27"
           height="27"
           viewBox="0 0 24 24"
-          fill="#C80D60"
+          fill="#F10071"
           xmlns="http://www.w3.org/2000/svg"
         >
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
@@ -51,7 +51,7 @@ export function MumoziLogo() {
           alt="logo"
           className="w-30 h-auto object-cover"
         />
-        <p className="font-sans font-semibold text-[12px] tracking-widest text-[#83B5CC]">
+        <p className="font-sans font-semibold text-[12px] tracking-widest text-primary/60">
           Grandes momentos
         </p>
       </span>

@@ -81,7 +81,7 @@ const CATALOGO_PROMOCOES: Record<
     id: "polaroid",
     titulo: "Ímãs Polaroid Personalizados (7x10 cm)",
     subtitulo: "Transformando suas fotos em lembranças especiais!",
-    imagem: "/banners/mimozi-2.jpeg",
+    imagem: "/banners/mimozi-1.jpeg",
     precoUnitario: 4.0,
     minimoUnidades: 20,
     beneficios: [

@@ -5,6 +5,7 @@ import {
   MessageSquareQuote,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useCart } from "../app/contex/CartContext";
 
 const menuItems = [
   { id: "hero", label: "Início", icon: LucideHome },
@@ -75,8 +76,12 @@ export default function HeaderList() {
     }
   };
 
+  const { isScrolled } = useCart();
+
   return (
-    <header className="fixer backdrop-blur-md fixed md:top-29 top-16 left-0 right-0 z-50 w-full border-b border-gray-200/20 px-4">
+    <header
+      className={`backdrop-blur-md fixed md:mt-2 transition-all duration-500 ${isScrolled ? "top-19 mt-0" : "top-20 mt-2"} md:left-80 left-0 right-0 z-40 md:w-230  justify-center items-center flex border-gray-200/20 px-4 rounded-full`}
+    >
       <div className="mx-auto flex max-w-5xl items-center justify-center py-2 font-fredoka">
         <nav className="w-full flex flex-row items-center justify-center gap-2 md:gap-4 text-xs">
           {menuItems.map((item) => {
@@ -91,7 +96,7 @@ export default function HeaderList() {
                 className={`flex items-center justify-center w-11 h-11 md:w-auto md:px-5 md:h-auto py-3 rounded-full font-playfair transition-all duration-200 text-sm ${
                   isActive
                     ? "bg-primary text-white shadow-sm"
-                    : "text-gray-800 bg-secondary/40 hover:bg-primary/80 hover:text-white"
+                    : "text-gray-800 bg-secondary/40 hover:bg-primary hover:text-white"
                 }`}
               >
                 {/* Ícone visível em todas as telas ou apenas no mobile */}

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-
+@import "react-inner-image-zoom/lib/styles.min.css";
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -52,7 +52,6 @@
   --font-sofia: var(--font-sofia);
   --font-barlow: var(--font-barlow);
   --font-fredoka: var(--font-fredoka);
-  --font-momo-trust-sans: var(--font-momo-trust-sans);
 }
 
 :root {
@@ -68,11 +67,11 @@
   --popover-foreground: oklch(0.25 0.02 20);
 
   /* Cor Primária: Rosa/Magenta vibrante da marca Mimozi (#E51571) */
-  --primary: rgb(241, 0, 113);
+  --primary: #f10071;
   --primary-foreground: oklch(0.99 0 0);
 
   /* Cor Secundária: Azul bebê suave para detalhes e apoio (#7AC1EB) */
-  --secondary: oklch(0.792 0.095 230);
+  --secondary: #77c7ed;
   --secondary-foreground: oklch(0.2 0.03 230);
 
   /* Estados Muted e Accent adaptados ao clima lúdico e limpo */

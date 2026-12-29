@@ -1,5 +1,3 @@
-import { Gift, Heart, PartyPopper } from "lucide-react";
-
 export const PROMOCOES_REAIS = [
   {
     id: "inauguracao",
@@ -13,7 +11,7 @@ export const PROMOCOES_REAIS = [
     linkTexto: "Garantir Oferta de Inauguração",
     // Parâmetros enviados para a página de briefing/contratação
     targetUrl: "/IdeaDetails?promo=inauguracao&modo=combo",
-    bgGradient: "from-secondary to-blue",
+    bgGradient: "from-secondary to-blue-600",
     badgeCor: "bg-white/20 text-white",
   },
   {

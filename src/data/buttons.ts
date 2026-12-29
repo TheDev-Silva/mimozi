@@ -1,35 +1,35 @@
-export interface BottonModel {
+export interface ProductModel {
   id: string;
   title: string;
   subtitle?: string;
-  theme:
-    | "datas_especiais"
-    | "casal_namorados"
-    | "familia_bebes"
-    | "pets"
-    | "musica_spotify"
-    | "polaroid_vintage"
-    | "fans";
-  format: "quadrado" | "redondo" | "conjunto";
+  type: "catalogo" | "promocao"; // Identifica se é do catálogo ou promo especial
+  theme?: string;
+  format?: "quadrado" | "redondo" | "conjunto" | "combo";
   badge?: string;
   image: string;
-  images?: String[];
-  price?: string;
+  images?: string[];
+  price?: number; // Preço unitário numérico para facilitar o carrinho
+  minQuantity?: number;
+  isCombo?: boolean;
+  combos?: { label: string; qtd: number; precoTotal: number }[];
+  beneficios?: string[];
+  observacaoEntrega?: string;
+  corDestaque?: string;
+  targetUrl?: string;
 }
 
 export const CATEGORIES = [
-  { id: "todos", label: "Todos os Moldes (38)" },
-  { id: "datas_especiais", label: "Datas Especiais" },
-  { id: "casal_namorados", label: "Casal & Namorados" },
-  { id: "familia_bebes", label: "Família & Bebês" },
-  { id: "pets", label: "Pets & Bichinhos" },
-  { id: "musica_spotify", label: "Música & Spotify" },
+  { id: "todos", label: "Todos os Produtos" },
+  { id: "inauguracao", label: "Combos de Inauguração" },
+  { id: "eventos", label: "Lembrancinhas p/ Eventos" },
   { id: "polaroid_vintage", label: "Polaroid Vintage" },
-  { id: "fans", label: "Dedicado Fã" },
+  { id: "datas_especiais", label: "Datas Especiais" },
+  { id: "pets", label: "Pets & Bichinhos" },
 ];
 
 export const FORMATS = [
   { id: "todos", label: "Todos" },
+  { id: "combo", label: "Combos Especiais" },
   { id: "conjunto", label: "Combo Perfeito" },
   { id: "quadrado", label: "Quadrado 5x5cm" },
   { id: "redondo", label: "Redondo 5cm" },
@@ -62,13 +62,77 @@ export const menuDescont = [
   },
 ];
 
-// Se preferir manter em uma única lista, mas organizada e comentada por blocos de temas:
-export const BOTTON_MODELS: BottonModel[] = [
-  // --- POLAROID & VINTAGE ---
+export const ALL_PRODUCTS: ProductModel[] = [
+  // ==========================================
+  // 1. PROMOÇÕES / COMBOS ESPECIAIS
+  // ==========================================
+  {
+    id: "inauguracao",
+    title: "Combos Especiais de Inauguração",
+    subtitle: "Pequenos detalhes, grandes memórias ❤️",
+    type: "promocao",
+    image: "/banners/inauguracao.jpg",
+    price: 12.9,
+    minQuantity: 1,
+    isCombo: true,
+    combos: [
+      { label: "1 Foto Ímã", qtd: 1, precoTotal: 12.9 },
+      { label: "Kit 3 Foto Ímãs", qtd: 3, precoTotal: 34.9 },
+      { label: "Kit 5 Foto Ímãs", qtd: 5, precoTotal: 59.9 },
+      { label: "Kit 10 Foto Ímãs", qtd: 10, precoTotal: 104.9 },
+    ],
+    beneficios: [
+      "Garanta seu pedido com apenas 50% de sinal (garantia para iniciar)",
+      "Presente criativo e lembranças que duram",
+      "Decora sua geladeira com alta qualidade de impressão",
+    ],
+    observacaoEntrega: "Entregas a partir de 14/11",
+    corDestaque: "bg-[#E51571]",
+    targetUrl: "/details?id=inauguracao",
+  },
+  {
+    id: "eventos",
+    title: "Lembrancinhas Personalizadas para Evento",
+    subtitle: "Transforme sua festa em uma lembrança inesquecível!",
+    type: "promocao",
+    image: "/banners/lembrancinhas.jpg",
+    price: 9.0,
+    minQuantity: 20,
+    beneficios: [
+      "Ímã acompanhado de cartão personalizado com o tema da sua festa",
+      "Qualidade incrível de acabamento e impressão",
+      "Lembrança que o seu convidado ama e guarda",
+    ],
+    observacaoEntrega: "Pedido mínimo a partir de 20 unidades",
+    corDestaque: "bg-purple-700",
+    targetUrl: "/details?id=eventos",
+  },
+  {
+    id: "polaroid",
+    title: "Ímãs Polaroid Personalizados (7x10 cm)",
+    subtitle: "Transformando suas fotos em lembranças especiais!",
+    type: "promocao",
+    image: "/banners/polaroid.jpg",
+    price: 4.0,
+    minQuantity: 20,
+    beneficios: [
+      "Ímã 7x10 cm personalizado com o tema da sua festa ou foto",
+      "Qualidade incrível com acabamento impecável",
+      "Tamanho perfeito de 7x10 cm para geladeiras e murais",
+    ],
+    observacaoEntrega: "Pedido mínimo a partir de 20 unidades",
+    corDestaque: "bg-amber-600",
+    targetUrl: "/details?id=polaroid",
+  },
+
+  // ==========================================
+  // 2. MOLDES DO CATÁLOGO
+  // ==========================================
   {
     id: "1",
     title: "Pra Recordar",
-    subtitle: "Uma Boa Comanhia",
+    subtitle: "Uma Boa Companhia",
+    type: "catalogo",
     theme: "polaroid_vintage",
     format: "quadrado",
     badge: "Mais Amado",
@@ -78,285 +142,81 @@ export const BOTTON_MODELS: BottonModel[] = [
       "/quadrado/polaroid-1-redondo.jpeg",
       "/mockups/polaroid-1.jpeg",
     ],
-    price: "4.50",
+    price: 4.5,
+    minQuantity: 1,
+    targetUrl: "/details?id=1",
   },
   {
     id: "2",
     title: "Pra Recordar",
-    subtitle: "Sempre Em Boa Comanhia",
+    subtitle: "Sempre Em Boa Companhia",
+    type: "catalogo",
     theme: "polaroid_vintage",
     format: "redondo",
     badge: "Mais Amado",
     image: "/quadrado/polaroid-1-redondo.jpeg",
+    price: 4.5,
+    minQuantity: 1,
+    targetUrl: "/details?id=2",
   },
   {
     id: "1.2",
     title: "Pra Recordar",
-    subtitle: "Sempre Em Boa Comanhia",
+    subtitle: "Sempre Em Boa Companhia",
+    type: "catalogo",
     theme: "polaroid_vintage",
     format: "conjunto",
     badge: "Par Perfeito",
     image: "/mockups/polaroid-1.jpeg",
+    price: 4.5,
+    minQuantity: 1,
+    targetUrl: "/details?id=1.2",
   },
   {
     id: "3",
     title: "Vivendo A Calmaria",
     subtitle: "Dia Calmo",
+    type: "catalogo",
     theme: "polaroid_vintage",
     format: "quadrado",
     badge: "Mais Amado",
     image: "/quadrado/polaroid-2-quadrado.jpeg",
+    price: 4.5,
+    minQuantity: 1,
+    targetUrl: "/details?id=3",
   },
   {
     id: "4",
     title: "Vivendo A Calmaria",
+    type: "catalogo",
     subtitle: "Dia Calmo",
     theme: "polaroid_vintage",
     format: "redondo",
     badge: "Mais Amado",
     image: "/quadrado/polaroid-2-redondo.jpeg",
+    price: 4.5,
   },
   {
     id: "3.4",
     title: "Vivendo A Calmaria",
+    type: "catalogo",
     subtitle: "Dia Calmo",
     theme: "polaroid_vintage",
     format: "conjunto",
     badge: "Par Perfeito",
     image: "/mockups/polaroid-2.jpeg",
+    price: 4.5,
   },
-  {
-    id: "5",
-    title: "Meu Momento",
-    subtitle: "Meu Momento",
-    theme: "polaroid_vintage",
-    format: "quadrado",
-    badge: "Mais Amado",
-    image: "/quadrado/polaroid-3-quadrado.jpeg",
-  },
-  {
-    id: "6",
-    title: "Nossos Melhores Dias",
-    subtitle: "Dia Calmo",
-    theme: "polaroid_vintage",
-    format: "redondo",
-    badge: "Par Perfeito",
-    image: "/quadrado/polaroid-3-redondo.jpeg",
-  },
-  {
-    id: "5.6",
-    title: "Nossos Melhores Dias",
-    subtitle: "Dia Calmo",
-    theme: "polaroid_vintage",
-    format: "conjunto",
-    badge: "Par Perfeito",
-    image: "/mockups/polaroid-3.jpeg",
-  },
-  {
-    id: "7",
-    title: "Instantes ",
-    subtitle: "Instantes Felizes",
-    theme: "polaroid_vintage",
-    format: "quadrado",
-    badge: "Mais Amado",
-    image: "/quadrado/polaroid-4-quadrado.png",
-  },
-  {
-    id: "8",
-    title: "Instantes",
-    subtitle: "Instantes Felizes",
-    theme: "polaroid_vintage",
-    format: "redondo",
-    badge: "Mais Amado",
-    image: "/quadrado/polaroid-4-redondo.png",
-  },
-  {
-    id: "7.8",
-    title: "Instantes",
-    subtitle: "Instantes Felizes",
-    theme: "polaroid_vintage",
-    format: "conjunto",
-    badge: "Par Perfeito",
-    image: "/mockups/polaroid-4.png",
-  },
-
-  // --- DATAS ESPECIAIS ---
-  {
-    id: "9",
-    title: "O Dia Mais Esperado Da Criançada",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "quadrado",
-    image: "/quadrado/polaroid-3-quadrado.jpeg",
-  },
-  {
-    id: "10",
-    title: "O Dia Mais Esperado Da Criançada",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/mockups/polaroid-4.png",
-  },
-  {
-    id: "9.10",
-    title: "O Dia Mais Esperado Da Criançada",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/mockups/polaroid-4.png",
-  },
-  {
-    id: "11",
-    title: "Feliz Dia Dos Pais",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "quadrado",
-    image: "/datas_especiais/dia-dos-pais.png",
-  },
-  {
-    id: "12",
-    title: "Feliz Dia Dos Pais",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/datas_especiais/dia-dos-pais.png",
-  },
-  {
-    id: "11.12",
-    title: "Feliz Dia Dos Pais",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/datas_especiais/dia-dos-pais.png",
-  },
-  {
-    id: "13",
-    title: "Feliz Dia Dos Pais",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/datas_especiais/dia-dos-pais.png",
-  },
-  {
-    id: "14",
-    title: "Feliz Dia Dos Pais",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/datas_especiais/dia-dos-pais.png",
-  },
-  {
-    id: "13.14",
-    title: "Feliz Dia Dos Pais",
-    subtitle: "Novembro 2024",
-    theme: "datas_especiais",
-    format: "redondo",
-    image: "/datas_especiais/dia-dos-pais.png",
-  },
-
-  /* {
-    id: "2",
-    title: "Partilhar • Rubel & Anavitória",
-    theme: "musica_spotify",
-    format: "quadrado",
-    badge: "QR Interativo",
-    image: "/mockups/polaroid-2.jpeg",
-  },*/
-  // --- PETS & BICHINHOS ---
   {
     id: "15",
     title: "Momento Pet Especial",
+    subtitle: "Seu pet eternizado",
+    type: "catalogo",
     theme: "pets",
     format: "quadrado",
     image: "/quadrado/pets-1-quadrado.png",
-    price: "4,90",
-  },
-  {
-    id: "16",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "redondo",
-    image: "/quadrado/pets-1-redondo.jpg",
-    price: "4,90",
-  },
-  {
-    id: "15.16",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "conjunto",
-    image: "/mockups/pets-1.png",
-    price: "4,90",
-  },
-  {
-    id: "17",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "quadrado",
-    image: "/quadrado/pets-2-quadrado.jpg",
-    price: "4,50",
-  },
-  {
-    id: "18",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "redondo",
-    image: "/quadrado/pets-2-redondo.jpg",
-    price: "4,50",
-  },
-  {
-    id: "17.18",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "conjunto",
-    image: "/mockups/pets-2.png",
-    price: "4,50",
-  },
-  {
-    id: "19",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "quadrado",
-    image: "/quadrado/pets-3-quadrado.jpg",
-    price: "4,50",
-  },
-  {
-    id: "20",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "redondo",
-    image: "/quadrado/pets-3-redondo.jpg",
-    price: "4,50",
-  },
-  {
-    id: "19.20",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "conjunto",
-    image: "/mockups/pets-3.png",
-    price: "4,50",
-  },
-  {
-    id: "21",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "quadrado",
-    image: "/quadrado/pets-4-quadrado.jpg",
-    price: "4,50",
-  },
-  {
-    id: "22",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "redondo",
-    image: "/quadrado/pets-4-redondo.jpg",
-    price: "4,50",
-  },
-  {
-    id: "21.22",
-    title: "Momento Pet Especial",
-    theme: "pets",
-    format: "conjunto",
-    image: "/mockups/pets-4.png",
-    price: "4,50",
+    price: 4.9,
+    minQuantity: 1,
+    targetUrl: "/details?id=15",
   },
 ];

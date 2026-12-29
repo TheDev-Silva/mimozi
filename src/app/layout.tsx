@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-
+import Google from "next-auth/providers/google";
 import {
   Barlow_Condensed,
   Inter,
@@ -8,16 +8,11 @@ import {
   Geist,
   Geist_Mono,
   Fredoka,
-  Momo_Trust_Sans,
 } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "./contex/CartContext";
-
-const momoTrustSans = Momo_Trust_Sans({
-  variable: "--font-momo-trust-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
+import { SessionProvider } from "next-auth/react";
+import { Providers } from "../components/Provider";
 
 const fredoka = Fredoka({
   variable: "--font-fredoka",
@@ -60,19 +55,22 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Mimozi",
+  title: "Mimozi - Imãs Personalizados",
   description: "Personalização de Bottons em Geral",
+  icons: "/Mascote-mimozi.png",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-br"
-      className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} ${sofia.variable} ${barlowCondensed.variable} ${inter.variable} ${fredoka.variable} ${momoTrustSans.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} ${sofia.variable} ${barlowCondensed.variable} ${inter.variable} ${fredoka.variable} h-full antialiased`}
     >
-      <CartProvider>
-        <body className="min-h-full flex flex-col">{children}</body>
-      </CartProvider>
+      <body className="min-h-full flex flex-col">
+        <Providers>
+          <CartProvider>{children}</CartProvider>
+        </Providers>
+      </body>
     </html>
   );
 }

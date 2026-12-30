@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { X, LogOut, MapPin } from "lucide-react";
+import React, { useState } from "react";
+import { X, LogOut, MapPin, Eye, EyeOff } from "lucide-react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useCart } from "@/src/app/contex/CartContext";
 
@@ -10,8 +10,6 @@ interface AuthModalProps {
   onClose: () => void;
   onOpenAddressModal?: () => void;
 }
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333";
 
 export default function AuthModal({
   isOpen,
@@ -24,6 +22,9 @@ export default function AuthModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [zipInput, setZipInput] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -37,6 +38,17 @@ export default function AuthModal({
   const handleQuickRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAuthError("");
+
+    if (password.length < 6) {
+      setAuthError("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setAuthError("As senhas não coincidem.");
+      return;
+    }
+
     setAuthLoading(true);
 
     try {
@@ -46,17 +58,24 @@ export default function AuthModal({
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim() || "",
+        password,
         redirect: false,
       });
 
       if (result?.error) {
-        throw new Error("Não foi possível concluir o cadastro rápido.");
+        throw new Error(
+          result.error === "CredentialsSignin"
+            ? "Não foi possível concluir o cadastro. Verifique os dados."
+            : result.error,
+        );
       }
 
       if (cleanZip.length === 8) {
         await calculateByZipCode(cleanZip);
       }
 
+      setPassword("");
+      setConfirmPassword("");
       onClose();
     } catch (err: any) {
       setAuthError(err?.message || "Não foi possível entrar agora.");
@@ -214,6 +233,50 @@ export default function AuthModal({
                   placeholder="Ex: maria@email.com"
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-primary"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                    Senha *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Mín. 6 caracteres"
+                      className="w-full pl-4 pr-10 py-2.5 border border-gray-300 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Ocultar senha" : "Ver senha"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
+                    Confirmar Senha *
+                  </label>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repita a senha"
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-primary"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -51,8 +51,8 @@ export function MumoziLogo() {
           alt="logo"
           className="w-30 h-auto object-cover"
         />
-        <p className="font-sans font-semibold text-[12px] tracking-widest text-primary/60">
-          Grandes momentos
+        <p className="font-fredoka font-semibold text-[8px] md:text-[12px] tracking-widest text-primary/60">
+          Pequenos detalhes, Grandes momentos
         </p>
       </span>
     </Link>

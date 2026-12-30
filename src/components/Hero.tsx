@@ -85,7 +85,7 @@ export function Hero() {
           </h3>
 
           <h1 className="text-3xl md:text-[60px] font-fredoka uppercase">
-            Uma forma Lindo
+            Uma forma Linda
             <div className="flex gap-2 w-full">
               <h1>de </h1>
               <h1 className="text-primary">eternizar</h1>

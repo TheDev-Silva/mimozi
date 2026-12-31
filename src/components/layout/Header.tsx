@@ -1,7 +1,7 @@
 "use client";
 
-import { LogOut, LucideUser, MapPin, Menu, X } from "lucide-react";
-import React, { useState } from "react";
+import { Bell, LogOut, LucideUser, MapPin, Menu, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { MumoziLogo } from "../MimoziLogo";
 import { CartDrawer } from "../CartDrawer";
@@ -14,6 +14,12 @@ import { useCart } from "@/src/app/contex/CartContext";
 import AddressModal from "./AddressModal";
 import AuthModal from "./AuthModal";
 import Link from "next/link";
+import {
+  clearPendingCheckout,
+  getPendingCheckout,
+  markCheckoutAlertRead,
+  type PendingCheckoutAlert,
+} from "@/src/lib/pendingCheckout";
 
 interface HeaderProps {
   fixed?: boolean;
@@ -28,11 +34,45 @@ export function Header({ fixed = true }: HeaderProps) {
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  const [pendingAlert, setPendingAlert] = useState<PendingCheckoutAlert | null>(
+    null,
+  );
+  const [isAlertOpen, setIsAlertOpen] = useState(false);
+
+  useEffect(() => {
+    const syncAlert = () => setPendingAlert(getPendingCheckout());
+    syncAlert();
+
+    window.addEventListener("mimozi:checkout-alert", syncAlert);
+    window.addEventListener("storage", syncAlert);
+    return () => {
+      window.removeEventListener("mimozi:checkout-alert", syncAlert);
+      window.removeEventListener("storage", syncAlert);
+    };
+  }, []);
+
   async function handleLogout() {
     localStorage.removeItem("mimozi_client_name");
     localStorage.removeItem("@mimozi_token");
     setIsMobileMenuOpen(false);
+    setIsAlertOpen(false);
     await signOut({ redirect: false });
+  }
+
+  function handleToggleAlert(e: React.MouseEvent) {
+    e.stopPropagation();
+    const next = !isAlertOpen;
+    setIsAlertOpen(next);
+    if (next && pendingAlert?.unread) {
+      markCheckoutAlertRead();
+      setPendingAlert(getPendingCheckout());
+    }
+  }
+
+  function handleDismissAlert() {
+    clearPendingCheckout();
+    setPendingAlert(null);
+    setIsAlertOpen(false);
   }
 
   const firstName = user?.name?.split(" ")[0] || "";
@@ -40,8 +80,7 @@ export function Header({ fixed = true }: HeaderProps) {
     (
       (session?.user as { role?: string } | undefined)?.role || ""
     ).toUpperCase() === "ADMIN";
-  // Prioridade: se não estiver logado, abre Login/Cadastro primeiro;
-  // se já estiver logado, abre Minha Conta (ou direto o endereço se clicar no botão de endereço)
+
   function handleAccountClick() {
     if (status === "loading") return;
     setIsAuthModalOpen(true);
@@ -94,7 +133,68 @@ export function Header({ fixed = true }: HeaderProps) {
             </button>
 
             {/* HOVER CARD DE CONTA NO DESKTOP (>= md) */}
-            <div className="hidden md:block">
+            <div className="hidden md:block relative">
+              {/* SININHO ACIMA DO "OLÁ, USUÁRIO" */}
+              {pendingAlert && (
+                <div className="absolute -top-3.5 left-12 z-30">
+                  <button
+                    type="button"
+                    onClick={handleToggleAlert}
+                    aria-label="Avisos de pagamento pendente"
+                    className="relative inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-700 border border-amber-300 shadow-xs hover:bg-amber-200 transition cursor-pointer"
+                  >
+                    <Bell size={13} />
+                    {pendingAlert.unread && (
+                      <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white animate-pulse" />
+                    )}
+                  </button>
+
+                  {isAlertOpen && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute right-0 top-8 w-72 rounded-2xl bg-white border border-amber-200 shadow-xl p-3.5 z-50 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-bold text-amber-900">
+                          Pagamento pendente{" "}
+                          {pendingAlert.orderCode
+                            ? `#${pendingAlert.orderCode}`
+                            : ""}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setIsAlertOpen(false)}
+                          className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                          aria-label="Fechar aviso"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <p className="text-xs text-gray-600 leading-relaxed">
+                        {pendingAlert.message}
+                      </p>
+                      <div className="flex gap-2 pt-1">
+                        {pendingAlert.checkoutUrl && (
+                          <a
+                            href={pendingAlert.checkoutUrl}
+                            className="flex-1 text-center py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition"
+                          >
+                            Retomar pagamento
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleDismissAlert}
+                          className="px-3 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold hover:bg-gray-200 transition cursor-pointer"
+                        >
+                          Dispensar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <HoverCard>
                 <HoverCardTrigger>
                   <button
@@ -231,9 +331,12 @@ export function Header({ fixed = true }: HeaderProps) {
               type="button"
               onClick={() => setIsMobileMenuOpen((prev) => !prev)}
               aria-label={isMobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-              className="flex md:hidden items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition cursor-pointer"
+              className="relative flex md:hidden items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition cursor-pointer"
             >
               {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+              {pendingAlert?.unread && !isMobileMenuOpen && (
+                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white animate-pulse" />
+              )}
             </button>
           </div>
         </div>
@@ -241,6 +344,36 @@ export function Header({ fixed = true }: HeaderProps) {
         {/* DRAWER / PAINEL MOBILE EXPANSÍVEL */}
         {isMobileMenuOpen && (
           <div className="md:hidden relative z-20 bg-white/95 backdrop-blur-md border-b border-pink-100 px-5 py-5 shadow-lg space-y-4 animate-in slide-in-from-top-2 duration-200">
+            {pendingAlert && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 space-y-2">
+                <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                  <Bell size={14} className="text-amber-700" />
+                  Pagamento pendente{" "}
+                  {pendingAlert.orderCode ? `#${pendingAlert.orderCode}` : ""}
+                </p>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  {pendingAlert.message}
+                </p>
+                <div className="flex gap-2">
+                  {pendingAlert.checkoutUrl && (
+                    <a
+                      href={pendingAlert.checkoutUrl}
+                      className="flex-1 text-center py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition"
+                    >
+                      Retomar pagamento
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleDismissAlert}
+                    className="px-3 py-2 rounded-xl bg-white border border-amber-200 text-amber-900 text-xs font-bold hover:bg-amber-100 transition cursor-pointer"
+                  >
+                    Dispensar
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center gap-3 p-3 rounded-2xl bg-pink-50/70 border border-pink-100">
               {user?.image ? (
                 <img

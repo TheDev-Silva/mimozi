@@ -11,11 +11,12 @@ import {
   X,
   Package,
   Truck,
-  CheckCircle2,
-  Clock,
   Sparkles,
-  ExternalLink,
   ArrowLeft,
+  Copy,
+  Check,
+  Send,
+  MessageSquareText,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -81,6 +82,18 @@ interface CustomerFull extends CustomerSummary {
   orders: OrderDetail[];
 }
 
+type WhatsAppTemplateId =
+  | "PENDING_PAYMENT"
+  | "MISSING_PHOTOS"
+  | "ONLY_REGISTERED"
+  | "PROMO_LAUNCH"
+  | "ORDER_UPDATE";
+
+interface WhatsAppTarget {
+  customer: CustomerSummary;
+  order?: OrderDetail;
+}
+
 const STATUS_LABELS: Record<
   OrderDetail["deliveryStatus"],
   { label: string; color: string }
@@ -115,6 +128,71 @@ function formatCurrency(val: number | string) {
     .replace(".", ",")}`;
 }
 
+function buildWhatsAppTemplates(
+  customer: CustomerSummary,
+  order?: OrderDetail,
+): Array<{
+  id: WhatsAppTemplateId;
+  title: string;
+  badge: string;
+  text: string;
+}> {
+  const firstName = customer.name.trim().split(" ")[0] || "cliente";
+  const orderCode = order ? `#${order.id.slice(0, 6).toUpperCase()}` : "";
+  const orderTotal = order ? formatCurrency(order.totalAmount) : null;
+
+  return [
+    {
+      id: "PENDING_PAYMENT",
+      title: "Pagamento em pendência",
+      badge: "Cobrança gentil",
+      text: order
+        ? `Oi ${firstName}! 💖 Passando aqui da *Mimozi* sobre o seu pedido *${orderCode}* (${orderTotal}). Notamos que o pagamento ainda está pendente — se quiser, posso te ajudar a concluir ou tirar qualquer dúvida!`
+        : `Oi ${firstName}! 💖 Passando aqui da *Mimozi* para saber se você conseguiu concluir o pagamento do seu pedido. Se precisar de ajuda ou quiser retomar, me chama por aqui!`,
+    },
+    {
+      id: "MISSING_PHOTOS",
+      title: "Fotos / artes ausentes",
+      badge: "Produção",
+      text: order
+        ? `Oi ${firstName}! ✨ Tudo bem? Seu pedido *${orderCode}* está aguardando o envio das fotos/artes para seguir para a impressão. Você prefere mandar por aqui ou pelo nosso e-mail em alta qualidade?`
+        : `Oi ${firstName}! ✨ Tudo bem? Passando da *Mimozi* para lembrar do envio das suas fotos/artes para iniciarmos a produção. Pode mandar por aqui ou avisar se precisar de ajuda!`,
+    },
+    {
+      id: "ONLY_REGISTERED",
+      title: "Só tem cadastro (incentivo)",
+      badge: "Reativação",
+      text: `Oi ${firstName}! 💕 Vi que você já criou seu cadastro na *Mimozi*, mas ainda não finalizou nenhum pedido. Se quiser montar um kit personalizado, polaroids ou presentes, te ajudo a escolher!`,
+    },
+    {
+      id: "PROMO_LAUNCH",
+      title: "Lançamento / Promoção",
+      badge: "Campanha",
+      text: `Oi ${firstName}! 🎉 Novidade na *Mimozi*! Estamos com condições especiais e combos personalizados por tempo limitado${
+        customer.city ? ` para ${customer.city}` : ""
+      }. Quer que eu te mande o catálogo com os destaques de hoje?`,
+    },
+    {
+      id: "ORDER_UPDATE",
+      title: "Andamento / Rastreio",
+      badge: "Pós-venda",
+      text: order
+        ? `Oi ${firstName}! 📦 Atualização do seu pedido *${orderCode}*: status atual *${STATUS_LABELS[order.deliveryStatus].label}*${
+            order.trackingCode ? ` • Rastreio: *${order.trackingCode}*` : ""
+          }. Qualquer coisa estou por aqui!`
+        : `Oi ${firstName}! 📦 Passando para atualizar o andamento do seu pedido na *Mimozi*. Qualquer dúvida, é só responder por aqui!`,
+    },
+  ];
+}
+
+function getWhatsAppUrl(phone: string, message: string) {
+  const cleanPhone = phone.replace(/\D/g, "");
+  const normalizedPhone = cleanPhone.startsWith("55")
+    ? cleanPhone
+    : `55${cleanPhone}`;
+  return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+}
+
 export default function AdminClientesPage() {
   const { data: session } = useSession();
 
@@ -132,6 +210,15 @@ export default function AdminClientesPage() {
     {},
   );
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+
+  // Modal de mensagens prontas do WhatsApp
+  const [whatsAppTarget, setWhatsAppTarget] = useState<WhatsAppTarget | null>(
+    null,
+  );
+  const [selectedTemplateId, setSelectedTemplateId] =
+    useState<WhatsAppTemplateId>("ONLY_REGISTERED");
+  const [customMessage, setCustomMessage] = useState("");
+  const [copiedMessage, setCopiedMessage] = useState(false);
 
   const getToken = useCallback(() => {
     return (
@@ -172,13 +259,59 @@ export default function AdminClientesPage() {
     [getToken],
   );
 
-  // Busca inicial + debounce ao digitar
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchCustomers(search);
     }, 300);
     return () => clearTimeout(timer);
   }, [search, fetchCustomers]);
+
+  const openWhatsAppModal = (
+    customer: CustomerSummary,
+    order?: OrderDetail,
+  ) => {
+    const templates = buildWhatsAppTemplates(customer, order);
+    const defaultTemplate: WhatsAppTemplateId = order
+      ? order.deliveryStatus === "PENDING"
+        ? "PENDING_PAYMENT"
+        : "ORDER_UPDATE"
+      : customer.ordersCount === 0
+        ? "ONLY_REGISTERED"
+        : "PROMO_LAUNCH";
+
+    const chosen =
+      templates.find((t) => t.id === defaultTemplate) || templates[0];
+
+    setWhatsAppTarget({ customer, order });
+    setSelectedTemplateId(chosen.id);
+    setCustomMessage(chosen.text);
+    setCopiedMessage(false);
+  };
+
+  const handleSelectTemplate = (templateId: WhatsAppTemplateId) => {
+    if (!whatsAppTarget) return;
+    const templates = buildWhatsAppTemplates(
+      whatsAppTarget.customer,
+      whatsAppTarget.order,
+    );
+    const chosen = templates.find((t) => t.id === templateId);
+    setSelectedTemplateId(templateId);
+    if (chosen) {
+      setCustomMessage(chosen.text);
+    }
+    setCopiedMessage(false);
+  };
+
+  const handleCopyMessage = async () => {
+    if (!customMessage.trim()) return;
+    try {
+      await navigator.clipboard.writeText(customMessage);
+      setCopiedMessage(true);
+      setTimeout(() => setCopiedMessage(false), 1800);
+    } catch {
+      // ignora caso o navegador bloqueie clipboard
+    }
+  };
 
   const openCustomerDetail = async (customerId: string) => {
     const token = getToken();
@@ -254,6 +387,10 @@ export default function AdminClientesPage() {
     (acc, c) => acc + Number(c.totalSpent || 0),
     0,
   );
+
+  const activeTemplates = whatsAppTarget
+    ? buildWhatsAppTemplates(whatsAppTarget.customer, whatsAppTarget.order)
+    : [];
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 space-y-6 font-fredoka">
@@ -350,10 +487,7 @@ export default function AdminClientesPage() {
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
                 {customers.map((customer) => {
-                  const cleanPhone = customer.phone?.replace(/\D/g, "");
-                  const whatsappLink = cleanPhone
-                    ? `https://wa.me/${cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`}`
-                    : null;
+                  const hasPhone = Boolean(customer.phone?.replace(/\D/g, ""));
 
                   return (
                     <tr
@@ -439,16 +573,15 @@ export default function AdminClientesPage() {
 
                       <td className="py-3.5 px-5 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {whatsappLink && (
-                            <a
-                              href={whatsappLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Chamar no WhatsApp"
-                              className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition"
+                          {hasPhone && (
+                            <button
+                              type="button"
+                              onClick={() => openWhatsAppModal(customer)}
+                              title="Escolher mensagem pronta no WhatsApp"
+                              className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition cursor-pointer"
                             >
                               <Phone size={15} />
-                            </a>
+                            </button>
                           )}
                           <button
                             type="button"
@@ -464,6 +597,99 @@ export default function AdminClientesPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de mensagens prontas do WhatsApp */}
+      {whatsAppTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="w-full max-w-xl bg-white rounded-3xl border border-pink-100 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                  <MessageSquareText size={20} className="text-emerald-600" />
+                  Mensagem pronta • {whatsAppTarget.customer.name}
+                </h2>
+                <p className="text-xs text-gray-500">
+                  {whatsAppTarget.customer.phone}
+                  {whatsAppTarget.order
+                    ? ` • Pedido #${whatsAppTarget.order.id.slice(0, 6).toUpperCase()}`
+                    : ` • ${whatsAppTarget.customer.ordersCount} pedido(s)`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWhatsAppTarget(null)}
+                className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {activeTemplates.map((tpl) => {
+                const active = selectedTemplateId === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleSelectTemplate(tpl.id)}
+                    className={`text-left p-3 rounded-2xl border transition cursor-pointer ${
+                      active
+                        ? "border-emerald-500 bg-emerald-50/70"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-gray-800">
+                        {tpl.title}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-gray-200 text-gray-500">
+                        {tpl.badge}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                Prévia (você pode ajustar antes de enviar)
+              </label>
+              <textarea
+                rows={5}
+                value={customMessage}
+                onChange={(e) => setCustomMessage(e.target.value)}
+                className="w-full rounded-2xl border border-gray-200 p-3.5 text-sm text-gray-700 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCopyMessage}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gray-100 text-gray-700 text-xs font-bold hover:bg-gray-200 transition cursor-pointer"
+              >
+                {copiedMessage ? <Check size={15} /> : <Copy size={15} />}
+                {copiedMessage ? "Copiado!" : "Copiar texto"}
+              </button>
+
+              {whatsAppTarget.customer.phone && (
+                <a
+                  href={getWhatsAppUrl(
+                    whatsAppTarget.customer.phone,
+                    customMessage,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition"
+                >
+                  <Send size={14} /> Abrir no WhatsApp
+                </a>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -488,18 +714,28 @@ export default function AdminClientesPage() {
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCustomer(null)}
-                className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedCustomer?.phone && (
+                  <button
+                    type="button"
+                    onClick={() => openWhatsAppModal(selectedCustomer)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition cursor-pointer"
+                  >
+                    <Phone size={14} /> WhatsApp
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedCustomer(null)}
+                  className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
 
             {selectedCustomer && (
               <>
-                {/* Endereço salvo no User */}
                 <div className="p-4 rounded-2xl bg-rose-50/50 border border-pink-100 space-y-1 text-xs">
                   <p className="font-bold text-gray-800 flex items-center gap-1.5">
                     <MapPin size={14} className="text-primary" /> Endereço
@@ -531,7 +767,6 @@ export default function AdminClientesPage() {
                   )}
                 </div>
 
-                {/* Lista de Pedidos */}
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
                     <ShoppingBag size={16} className="text-primary" /> Histórico
@@ -563,14 +798,26 @@ export default function AdminClientesPage() {
                               </span>
                             </div>
 
-                            <span
-                              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusMeta.color}`}
-                            >
-                              {statusMeta.label}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              {selectedCustomer.phone && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openWhatsAppModal(selectedCustomer, order)
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold hover:bg-emerald-100 transition cursor-pointer"
+                                >
+                                  <Phone size={12} /> Mensagem
+                                </button>
+                              )}
+                              <span
+                                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusMeta.color}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            </div>
                           </div>
 
-                          {/* Itens do pedido */}
                           <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-xs">
                             {order.items.map((item) => (
                               <div
@@ -591,7 +838,6 @@ export default function AdminClientesPage() {
                             ))}
                           </div>
 
-                          {/* Entrega, Pagamento e Sinal */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600">
                             <p className="flex items-center gap-1.5">
                               <Truck size={14} className="text-primary" />
@@ -623,7 +869,6 @@ export default function AdminClientesPage() {
                             </p>
                           )}
 
-                          {/* Controle de Status e Rastreio */}
                           <div className="pt-2 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
                             <select
                               value={order.deliveryStatus}

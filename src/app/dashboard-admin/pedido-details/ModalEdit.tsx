@@ -11,11 +11,7 @@ interface CompleteProfileModalProps {
   initialCpf?: string | null;
   apiUrl: string;
   token: string | null;
-  onSaved?: (data: {
-    phone: string;
-    document: string;
-    hasPassword: boolean;
-  }) => void;
+  onSaved?: (data: { phone: string; document: string }) => void;
 }
 
 function onlyDigits(v: string) {
@@ -41,12 +37,10 @@ function formatPhone(v: string) {
 export function CustomerShippingAlertCard({
   hasCpf,
   hasPhone,
-  hasPassword,
   onOpenModal,
 }: {
   hasCpf: boolean;
   hasPhone: boolean;
-  hasPassword?: boolean;
   onOpenModal: () => void;
 }) {
   const [showHelp, setShowHelp] = useState(false);
@@ -56,7 +50,13 @@ export function CustomerShippingAlertCard({
   const missing: string[] = [];
   if (!hasCpf) missing.push("CPF");
   if (!hasPhone) missing.push("telefone");
-  if (!hasPassword) missing.push("senha (opcional)");
+
+  const buttonLabel =
+    !hasCpf && !hasPhone
+      ? "Incluir CPF e telefone"
+      : !hasCpf
+        ? "Incluir CPF"
+        : "Incluir telefone";
 
   return (
     <div className="rounded-3xl border border-amber-200 bg-amber-50/80 p-4 space-y-3 font-fredoka">
@@ -68,7 +68,7 @@ export function CustomerShippingAlertCard({
               Complete seus dados para envio da mercadoria
             </p>
             <p className="text-xs text-amber-800 mt-0.5">
-              Pendente: <strong>{missing.join(", ")}</strong>.
+              Pendente: <strong>{missing.join(" e ")}</strong>.
             </p>
           </div>
         </div>
@@ -97,10 +97,6 @@ export function CustomerShippingAlertCard({
                   <strong>Telefone:</strong> contato rápido sobre entrega ou
                   retirada.
                 </li>
-                <li>
-                  <strong>Senha:</strong> opcional para entrar sem depender só
-                  do atalho.
-                </li>
               </ul>
             </div>
           )}
@@ -112,7 +108,7 @@ export function CustomerShippingAlertCard({
         onClick={onOpenModal}
         className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90 transition cursor-pointer"
       >
-        Incluir CPF, telefone e senha
+        {buttonLabel}
       </button>
     </div>
   );
@@ -131,19 +127,61 @@ export function CompleteProfileModal({
   const seedDocument = initialDocument ?? initialCpf ?? "";
   const [documentValue, setDocumentValue] = useState(formatCpf(seedDocument));
   const [phone, setPhone] = useState(formatPhone(initialPhone || ""));
-  const [password, setPassword] = useState("");
+  const [hasExistingCpf, setHasExistingCpf] = useState(
+    onlyDigits(seedDocument).length === 11,
+  );
+  const [checkingProfile, setCheckingProfile] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    setDocumentValue(formatCpf(initialDocument ?? initialCpf ?? ""));
-    setPhone(formatPhone(initialPhone || ""));
-    setPassword("");
+
+    const currentDoc = initialDocument ?? initialCpf ?? "";
+    const currentPhone = initialPhone || "";
+    const alreadyHasCpf = onlyDigits(currentDoc).length === 11;
+
+    setDocumentValue(formatCpf(currentDoc));
+    setPhone(formatPhone(currentPhone));
+    setHasExistingCpf(alreadyHasCpf);
     setError("");
     setSuccess(false);
-  }, [isOpen, initialDocument, initialCpf, initialPhone]);
+
+    // Confere no backend se já existe CPF/telefone salvo caso não tenha vindo nas props
+    if (token && (!alreadyHasCpf || onlyDigits(currentPhone).length < 10)) {
+      let active = true;
+      setCheckingProfile(true);
+
+      fetch(`${apiUrl}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data?.user) return;
+
+          const backendDoc = data.user.document ?? data.user.cpf ?? "";
+          const backendPhone = data.user.phone ?? "";
+
+          if (onlyDigits(backendDoc).length === 11) {
+            setDocumentValue(formatCpf(backendDoc));
+            setHasExistingCpf(true);
+          }
+
+          if (onlyDigits(backendPhone).length >= 10 && !currentPhone) {
+            setPhone(formatPhone(backendPhone));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setCheckingProfile(false);
+        });
+
+      return () => {
+        active = false;
+      };
+    }
+  }, [isOpen, initialDocument, initialCpf, initialPhone, apiUrl, token]);
 
   if (!isOpen) return null;
 
@@ -163,10 +201,6 @@ export function CompleteProfileModal({
       setError("Informe um telefone com DDD.");
       return;
     }
-    if (password && password.length < 6) {
-      setError("A senha deve ter pelo menos 6 caracteres.");
-      return;
-    }
 
     setSaving(true);
     try {
@@ -179,7 +213,6 @@ export function CompleteProfileModal({
         body: JSON.stringify({
           document: cleanDocument,
           phone: cleanPhone,
-          ...(password ? { password } : {}),
         }),
       });
 
@@ -189,11 +222,11 @@ export function CompleteProfileModal({
         return;
       }
 
+      setHasExistingCpf(true);
       setSuccess(true);
       onSaved?.({
         phone: cleanPhone,
         document: cleanDocument,
-        hasPassword: Boolean(data.hasPassword || password),
       });
       setTimeout(() => {
         setSuccess(false);
@@ -210,12 +243,11 @@ export function CompleteProfileModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 font-fredoka">
       <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl border border-pink-100 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-800">
-            Dados para envio e acesso
-          </h2>
+          <h2 className="text-lg font-bold text-gray-800">Dados para envio</h2>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 cursor-pointer"
           >
             <X size={18} />
@@ -224,16 +256,26 @@ export function CompleteProfileModal({
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              CPF do destinatário *
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-gray-700">
+                CPF do destinatário *
+              </label>
+              {hasExistingCpf && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  <CheckCircle2 size={12} /> Já cadastrado
+                </span>
+              )}
+            </div>
             <input
               type="text"
               inputMode="numeric"
               value={documentValue}
+              disabled={checkingProfile}
               onChange={(e) => setDocumentValue(formatCpf(e.target.value))}
-              placeholder="000.000.000-00"
-              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none"
+              placeholder={
+                checkingProfile ? "Verificando CPF..." : "000.000.000-00"
+              }
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none disabled:bg-gray-50"
             />
           </div>
 
@@ -245,22 +287,10 @@ export function CompleteProfileModal({
               type="text"
               inputMode="numeric"
               value={phone}
+              disabled={checkingProfile}
               onChange={(e) => setPhone(formatPhone(e.target.value))}
               placeholder="(85) 99999-9999"
-              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Criar senha (opcional)
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mínimo 6 caracteres"
-              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none"
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none disabled:bg-gray-50"
             />
           </div>
 
@@ -286,7 +316,7 @@ export function CompleteProfileModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || checkingProfile}
               className="rounded-full bg-primary px-5 py-2 text-xs font-bold text-white hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
               {saving ? "Salvando..." : "Salvar dados"}

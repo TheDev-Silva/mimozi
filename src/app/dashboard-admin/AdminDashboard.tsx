@@ -36,7 +36,7 @@ export default function AdminDashboard() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleLogout = useCallback(() => {
-    localStorage.removeItem("mimozi_admin_token");
+    localStorage.removeItem("@mimozi_token");
     setToken(null);
     setProducts([]);
     setEditingProduct(null);
@@ -61,7 +61,7 @@ export default function AdminDashboard() {
   );
 
   useEffect(() => {
-    const saved = localStorage.getItem("mimozi_admin_token");
+    const saved = localStorage.getItem("@mimozi_token");
     if (saved) {
       setToken(saved);
       loadProducts(saved);
@@ -74,7 +74,7 @@ export default function AdminDashboard() {
     setLoadingLogin(true);
     try {
       const jwt = await adminLogin(passwordInput);
-      localStorage.setItem("mimozi_admin_token", jwt);
+      localStorage.setItem("@mimozi_token", jwt);
       setToken(jwt);
       await loadProducts(jwt);
     } catch (err: unknown) {

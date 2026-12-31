@@ -455,7 +455,6 @@ export default function MeuPedidoDetailsPage() {
               <CustomerShippingAlertCard
                 hasCpf={hasDocument}
                 hasPhone={hasPhone}
-                hasPassword={Boolean(order.user?.hasPassword)}
                 onOpenModal={() => setIsProfileModalOpen(true)}
               />
             )}
@@ -644,7 +643,7 @@ export default function MeuPedidoDetailsPage() {
               initialPhone={order.user?.phone}
               apiUrl={API_URL}
               token={authToken}
-              onSaved={({ phone, document, hasPassword }) => {
+              onSaved={({ phone, document }) => {
                 setOrder((prev) =>
                   prev
                     ? {
@@ -653,7 +652,6 @@ export default function MeuPedidoDetailsPage() {
                           ...prev.user,
                           phone,
                           document,
-                          hasPassword,
                         },
                       }
                     : prev,

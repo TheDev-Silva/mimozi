@@ -169,7 +169,7 @@ export default function PedidoDetailsPage() {
       try {
         const token =
           typeof window !== "undefined"
-            ? localStorage.getItem("@mimozi_token")
+            ? localStorage.getItem("mimoziadmin_token")
             : null;
 
         const res = await fetch(

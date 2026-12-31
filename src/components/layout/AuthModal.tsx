@@ -76,7 +76,7 @@ export default function AuthModal({
         ? await signIn("quick-register", {
             name: name.trim(),
             email: cleanEmail,
-            phone: phone.trim() || "",
+            ...(phone.trim() ? { phone: phone.trim() } : {}),
             password,
             redirect: false,
           })
@@ -87,17 +87,35 @@ export default function AuthModal({
           });
 
       if (result?.error) {
+        const rawCode = (result as { code?: string }).code;
+        const friendlyCode =
+          rawCode &&
+          rawCode !== "credentials" &&
+          rawCode !== "CredentialsSignin"
+            ? rawCode
+            : null;
+
         throw new Error(
-          result.error === "CredentialsSignin"
-            ? isRegister
-              ? "Não foi possível criar sua conta. Verifique os dados."
-              : "E-mail ou senha incorretos."
-            : result.error,
+          friendlyCode ||
+            (result.error === "CredentialsSignin"
+              ? isRegister
+                ? "Não foi possível criar sua conta. Verifique os dados ou se o e-mail já pertence a outra senha."
+                : "E-mail ou senha incorretos."
+              : result.error),
         );
       }
 
       if (isRegister && cleanZip.length === 8) {
         await calculateByZipCode(cleanZip);
+      }
+
+      // Opcional: sincroniza token do backend se o restante do app ler @mimozi_token
+      const sessionRes = await fetch("/api/auth/session").catch(() => null);
+      if (sessionRes?.ok) {
+        const sessionData = await sessionRes.json().catch(() => null);
+        if (sessionData?.backendToken) {
+          localStorage.setItem("@mimozi_token", sessionData.backendToken);
+        }
       }
 
       setPassword("");
@@ -123,7 +141,7 @@ export default function AuthModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 font-fredoka">
-      <div className="relative bg-gradient-to-b from-white via-white to-pink-50/40 max-w-md w-full p-6 rounded-3xl shadow-2xl border border-pink-100 space-y-5 max-h-[92vh] overflow-y-auto transition-all duration-300">
+      <div className="relative bg-linear-to-b from-white via-white to-pink-50/40 max-w-md w-full p-6 rounded-3xl shadow-2xl border border-pink-100 space-y-5 max-h-[92vh] overflow-y-auto transition-all duration-300">
         <button
           type="button"
           onClick={onClose}

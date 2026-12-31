@@ -16,6 +16,54 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       clientSecret:
         process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET,
     }),
+
+    // 1. Provider de LOGIN (E-mail e Senha)
+    Credentials({
+      id: "credentials",
+      name: "E-mail e Senha",
+      credentials: {
+        email: { label: "E-mail", type: "email" },
+        password: { label: "Senha", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null;
+
+        try {
+          const res = await fetch(`${API_URL}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: String(credentials.email).trim().toLowerCase(),
+              password: String(credentials.password),
+            }),
+          });
+
+          const data = await res.json().catch(() => ({}));
+
+          if (!res.ok) {
+            console.error("Falha no /auth/login:", res.status, data);
+            return null;
+          }
+
+          const backendUser = data.user ?? data;
+          if (!backendUser?.email) return null;
+
+          return {
+            id: String(backendUser.id),
+            name: backendUser.name ?? backendUser.email,
+            email: backendUser.email,
+            image: backendUser.avatarUrl ?? null,
+            role: backendUser.role ?? "CUSTOMER",
+            backendToken: data.token ?? null,
+          };
+        } catch (err) {
+          console.error("Erro ao conectar com /auth/login:", err);
+          return null;
+        }
+      },
+    }),
+
+    // 2. Provider de CADASTRO RÁPIDO / CRIAR CONTA
     Credentials({
       id: "quick-register",
       name: "Cadastro Rápido",
@@ -23,10 +71,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         name: { label: "Nome", type: "text" },
         email: { label: "E-mail", type: "email" },
         phone: { label: "WhatsApp", type: "text" },
+        password: { label: "Senha", type: "password" },
         addressJson: { label: "Endereço JSON", type: "text" },
       },
       async authorize(credentials) {
-        if (!credentials?.name || !credentials?.email) return null;
+        if (
+          !credentials?.name ||
+          !credentials?.email ||
+          !credentials?.password
+        ) {
+          console.error("quick-register: campos obrigatórios ausentes.");
+          return null;
+        }
 
         let parsedAddress: Record<string, any> = {};
         if (credentials.addressJson) {
@@ -44,6 +100,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             body: JSON.stringify({
               name: String(credentials.name).trim(),
               email: String(credentials.email).trim().toLowerCase(),
+              password: String(credentials.password),
               phone: credentials.phone
                 ? String(credentials.phone).trim()
                 : undefined,
@@ -51,15 +108,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             }),
           });
 
+          const data = await res.json().catch(() => ({}));
+
           if (!res.ok) {
-            console.error("Falha no /auth/quick-register:", res.status);
+            console.error("Falha no /auth/quick-register:", res.status, data);
             return null;
           }
 
-          const data = await res.json();
           const backendUser = data.user ?? data;
 
           if (!backendUser?.email) return null;
+          if (
+            !credentials?.name ||
+            !credentials?.email ||
+            !credentials?.password
+          ) {
+            return null;
+          }
 
           return {
             id: String(backendUser.id),

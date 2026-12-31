@@ -75,67 +75,71 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         addressJson: { label: "Endereço JSON", type: "text" },
       },
       async authorize(credentials) {
-        if (
-          !credentials?.name ||
-          !credentials?.email ||
-          !credentials?.password
-        ) {
-          console.error("quick-register: campos obrigatórios ausentes.");
+        const targetUrl = `${API_URL}/auth/quick-register`;
+        const payload = {
+          name: credentials?.name ? String(credentials.name).trim() : "",
+          email: credentials?.email
+            ? String(credentials.email).trim().toLowerCase()
+            : "",
+          password: credentials?.password ? String(credentials.password) : "",
+          phone: credentials?.phone
+            ? String(credentials.phone).trim()
+            : undefined,
+        };
+
+        console.error("[AUTH][quick-register][REQ]", {
+          targetUrl,
+          hasName: Boolean(payload.name),
+          hasEmail: Boolean(payload.email),
+          passwordLen: payload.password.length,
+          phone: payload.phone,
+        });
+
+        if (!payload.name || !payload.email || !payload.password) {
+          console.error("[AUTH][quick-register][ABORT] Campos faltando");
           return null;
         }
 
-        let parsedAddress: Record<string, any> = {};
-        if (credentials.addressJson) {
-          try {
-            parsedAddress = JSON.parse(String(credentials.addressJson));
-          } catch {
-            parsedAddress = {};
-          }
-        }
-
         try {
-          const res = await fetch(`${API_URL}/auth/quick-register`, {
+          const res = await fetch(targetUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: String(credentials.name).trim(),
-              email: String(credentials.email).trim().toLowerCase(),
-              password: String(credentials.password),
-              phone: credentials.phone
-                ? String(credentials.phone).trim()
-                : undefined,
-              ...parsedAddress,
-            }),
+            body: JSON.stringify(payload),
           });
 
-          const data = await res.json().catch(() => ({}));
-
-          if (!res.ok) {
-            console.error("Falha no /auth/quick-register:", res.status, data);
-            return null;
+          const rawText = await res.text();
+          let data: any = null;
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            data = rawText;
           }
 
-          const backendUser = data.user ?? data;
+          console.error("[AUTH][quick-register][RES]", {
+            status: res.status,
+            ok: res.ok,
+            headers: Object.fromEntries(res.headers.entries()),
+            data,
+          });
 
-          if (!backendUser?.email) return null;
-          if (
-            !credentials?.name ||
-            !credentials?.email ||
-            !credentials?.password
-          ) {
+          if (!res.ok) return null;
+
+          const backendUser = data?.user ?? data;
+          if (!backendUser?.email || !backendUser?.id) {
+            console.error("[AUTH][quick-register][SHAPE_ERROR]", backendUser);
             return null;
           }
 
           return {
             id: String(backendUser.id),
-            name: backendUser.name ?? String(credentials.name).trim(),
+            name: backendUser.name ?? payload.name,
             email: backendUser.email,
             image: backendUser.avatarUrl ?? null,
             role: backendUser.role ?? "CUSTOMER",
-            backendToken: data.token ?? null,
+            backendToken: data?.token ?? null,
           };
         } catch (err) {
-          console.error("Erro ao conectar com /auth/quick-register:", err);
+          console.error("[AUTH][quick-register][FETCH_THROW]", err);
           return null;
         }
       },

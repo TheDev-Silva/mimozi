@@ -19,10 +19,12 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import AddressModal from "@/src/components/layout/AddressModal";
+import { savePendingCheckout } from "@/src/lib/pendingCheckout";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333";
 const WHATSAPP_MIMOZI = "5585997759542";
 const EMAIL_OFICIAL = "contatomimozi.personalizados@gmail.com";
+const LAST_CHECKOUT_LOCK_KEY = "mimozi_last_checkout_lock";
 
 type CheckoutPaymentMethod = "PIX" | "CARD" | "PIX_DEPOSIT";
 
@@ -57,8 +59,10 @@ export default function CheckoutPage() {
   const [customerNotes, setCustomerNotes] = useState("");
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirectingHome, setIsRedirectingHome] = useState(false);
 
   const hasSyncedProfileRef = useRef(false);
+  const isLeavingForPaymentRef = useRef(false);
 
   useEffect(() => {
     const backendToken = (session as any)?.backendToken;
@@ -86,6 +90,19 @@ export default function CheckoutPage() {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
+
+  useEffect(() => {
+    if (isLeavingForPaymentRef.current || isSubmitting) return;
+
+    const lastLock = sessionStorage.getItem(LAST_CHECKOUT_LOCK_KEY);
+    const hasActiveLock =
+      Boolean(lastLock) && sessionStorage.getItem(lastLock!) === "1";
+
+    if (cart.length === 0 || hasActiveLock) {
+      setIsRedirectingHome(true);
+      router.replace("/");
+    }
+  }, [cart.length, isSubmitting, router]);
 
   const subtotal = getTotalValue();
   const totalFinal = getTotalWithShipping();
@@ -139,6 +156,8 @@ export default function CheckoutPage() {
   };
 
   const handleConfirmOrder = async () => {
+    if (isSubmitting) return;
+
     if (!session?.user) {
       alert("Faça login com Google ou preencha seus dados para continuar.");
       return;
@@ -155,6 +174,7 @@ export default function CheckoutPage() {
       setIsAddressModalOpen(true);
       return;
     }
+
     const rawShippingId = String(
       (selectedShipping as any)?.serviceId ?? selectedShipping?.id ?? "",
     );
@@ -187,6 +207,8 @@ export default function CheckoutPage() {
       shippingPrice: selectedShipping.price,
     };
 
+    const cartSnapshot = [...cart];
+
     setIsSubmitting(true);
     try {
       const token =
@@ -199,7 +221,7 @@ export default function CheckoutPage() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          items: cart.map((item: any) => ({
+          items: cartSnapshot.map((item: any) => ({
             id: item.id,
             productId: item.productId || item.id.split("-")[0] || item.id,
             titulo: item.titulo,
@@ -221,16 +243,19 @@ export default function CheckoutPage() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Não foi possível registrar o pedido.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.order?.id) {
+        alert(data?.error || "Não foi possível registrar o pedido.");
         return;
       }
 
       const orderId: string = data.order.id;
       const orderCode = orderId.slice(0, 6).toUpperCase();
 
-      // Gera preferência do Mercado Pago (Checkout Pro)
+      const lockKey = `mimozi_checkout_lock_${orderId}`;
+      sessionStorage.setItem(lockKey, "1");
+      sessionStorage.setItem(LAST_CHECKOUT_LOCK_KEY, lockKey);
+
       const prefRes = await fetch(
         `${API_URL}/payments/mercadopago/preference`,
         {
@@ -254,26 +279,19 @@ export default function CheckoutPage() {
         return;
       }
 
-      clearCart();
-      window.location.href = prefData.checkoutUrl;
+      savePendingCheckout({
+        id: orderId,
+        orderCode,
+        checkoutUrl: prefData.checkoutUrl,
+        createdAt: new Date().toISOString(),
+        unread: true,
+        message:
+          "Você abriu o pagamento no Mercado Pago. Se não concluiu, retome por aqui sem duplicar o pedido.",
+      });
 
-      if (!prefRes.ok || !prefData?.checkoutUrl) {
-        console.error("Erro Mercado Pago:", prefRes.status, prefData);
-        alert(
-          prefData?.error ||
-            `Falha ao gerar checkout do Mercado Pago (HTTP ${prefRes.status}).`,
-        );
-        return; // Não abre WhatsApp nem limpa o carrinho enquanto está testando
-      }
-
-      clearCart();
-      window.location.href = prefData.checkoutUrl;
-
-      //const prefData = await prefRes.json();
-
-      const listaItens = cart
+      const listaItens = cartSnapshot
         .map(
-          (i, idx) =>
+          (i: any, idx) =>
             `${idx + 1}. *${i.titulo}* (${i.quantidade}x)\n   └ ${i.detalhes || "Padrão"} — R$ ${(i.precoUnitario * i.quantidade).toFixed(2).replace(".", ",")}`,
         )
         .join("\n");
@@ -307,18 +325,10 @@ export default function CheckoutPage() {
           (customerNotes ? `📝 *Obs:* ${customerNotes}` : ""),
       );
 
+      isLeavingForPaymentRef.current = true;
       clearCart();
-
-      if (prefRes.ok && prefData?.checkoutUrl) {
-        // Abre o resumo no WhatsApp em nova aba e redireciona para o checkout do Mercado Pago
-        window.open(`https://wa.me/${WHATSAPP_MIMOZI}?text=${msg}`, "_blank");
-        window.location.href = prefData.checkoutUrl;
-        return;
-      }
-
-      // Fallback caso o Mercado Pago não esteja configurado no ambiente local
       window.open(`https://wa.me/${WHATSAPP_MIMOZI}?text=${msg}`, "_blank");
-      router.push("/");
+      window.location.href = prefData.checkoutUrl;
     } catch {
       alert("Erro de conexão com o servidor.");
     } finally {
@@ -326,7 +336,20 @@ export default function CheckoutPage() {
     }
   };
 
-  if (cart.length === 0) return null;
+  if (cart.length === 0 || isRedirectingHome) {
+    return (
+      <div className="min-h-screen bg-rose-50/30 flex items-center justify-center p-6 font-fredoka">
+        <div className="bg-white border border-pink-100 rounded-3xl p-6 text-center max-w-sm w-full space-y-2 shadow-sm">
+          <p className="text-sm font-bold text-gray-800">
+            Redirecionando para a página inicial...
+          </p>
+          <p className="text-xs text-gray-500">
+            Seu aviso de pagamento fica disponível no ícone acima do seu nome.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-rose-50/30 py-8 px-4 font-fredoka">

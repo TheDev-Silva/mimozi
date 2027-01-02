@@ -578,6 +578,7 @@ export default function CheckoutPage() {
                   >
                     <Mail size={15} /> E-mail (Alta Qualidade)
                   </button>
+
                   <button
                     type="button"
                     onClick={() => setFileDeliveryMethod("WHATSAPP")}
@@ -589,6 +590,11 @@ export default function CheckoutPage() {
                   >
                     <Phone size={15} /> WhatsApp
                   </button>
+                </div>
+                <div className="flex py-3 px-3 w-full bg-primary/30 border border-primary/50 rounded-2xl font-fredoka">
+                  <span className=" text-xs font-bold">
+                    Arquivo em PDF nos trás melhor qualidade nas imagens.
+                  </span>
                 </div>
               </div>
 

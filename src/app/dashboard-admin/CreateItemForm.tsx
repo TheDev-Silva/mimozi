@@ -259,7 +259,7 @@ export function CreateItemForm({
 
         <div>
           <label className="block text-xs font-bold uppercase text-gray-600 mb-1">
-            Tema
+            Categoria
           </label>
           <input
             type="text"

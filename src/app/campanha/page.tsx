@@ -222,7 +222,7 @@ function CampanhaContent() {
         <main className="max-w-8xl mx-auto px-4 md:px-16 pt-8 font-fredoka">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* GALERIA PROMOCIONAL */}
-            <div className="lg:col-span-6 space-y-2">
+            <div className="lg:col-span-6 space-y-2 flex">
               <div className="relative aspect-square rounded-3xl bg-white border border-pink-100 overflow-hidden shadow-xs">
                 {currentPhoto ? (
                   <>
@@ -312,7 +312,7 @@ function CampanhaContent() {
                   </span>
                   <p className="text-xs text-gray-500 mt-1">
                     {maxStock > 0
-                      ? `${maxStock} unidades disponíveis`
+                      ? `+${maxStock} unidades disponíveis`
                       : "Esgotado no momento"}
                   </p>
                 </div>

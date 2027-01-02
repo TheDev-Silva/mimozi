@@ -14,7 +14,7 @@ interface Product {
   basePrice: number | string;
   theme?: string | null;
   format?: string | null;
-  type: "PROMO" | "CATALOGO";
+  type: "PROMOCAO" | "CATALOGO";
   badge?: string | null;
   minQuantity: number;
   stock: number;
@@ -26,8 +26,7 @@ interface Product {
 }
 
 function cleanImageUrl(url?: string) {
-  if (!url)
-    return "https://images.unsplash.com/photo-1513151233558-d860c5398176?w=800";
+  if (!url) return "https://unsplash.com";
   return url.trim();
 }
 
@@ -39,14 +38,18 @@ export default function CatalogPage() {
   useEffect(() => {
     async function fetchCatalog() {
       try {
-        const res = await fetch(`${API_URL}/products?type=CATALOGO`);
+        const res = await fetch(`${API_URL}/products`);
+
         if (res.ok) {
           const data = await res.json();
+
           const catalogOnly = data.filter(
-            (item: any) => item.type === "CATALOGO" && item.isActive,
+            (item: any) =>
+              item.isActive &&
+              (item.type === "CATALOGO" || item.type === "PROMOCAO"),
           );
+
           setProducts(catalogOnly);
-          console.log(products);
         }
       } catch (err) {
         console.error("Erro ao carregar catálogo:", err);
@@ -54,6 +57,7 @@ export default function CatalogPage() {
         setLoading(false);
       }
     }
+
     fetchCatalog();
   }, []);
 
@@ -77,9 +81,6 @@ export default function CatalogPage() {
     );
   }
 
-  // Exibir Apenas Produtos do Catalogo
-  const catalogItems = products.filter((item) => item.type === "CATALOGO");
-
   return (
     <section
       id="catalogo"
@@ -99,7 +100,7 @@ export default function CatalogPage() {
 
       {/* Filtros de Tema */}
       {themes.length > 1 && (
-        <div className="flex flex-wrap justify-center gap-2 mb-8 ">
+        <div className="flex flex-wrap justify-center gap-2 mb-8">
           {themes.map((t, idx) => (
             <button
               key={idx}
@@ -132,90 +133,98 @@ export default function CatalogPage() {
               prod.imageUrl;
             const imageSrc = cleanImageUrl(rawImage);
 
+            const isPromo = prod.type === "PROMOCAO";
+            const displayBadge = prod.badge || (isPromo ? "Promoção" : null);
+
+            // Define o destino de acordo com o tipo do produto
+            const productHref = isPromo
+              ? `/campanha?id=${prod.slug}&minQty=${prod.minQuantity}&tipo=${prod.theme || "evento"}`
+              : `/details?id=${prod.slug}&minQty=${prod.minQuantity}&tipo=${prod.theme || "evento"}&format=${prod.format || ""}`;
+
             return (
               <div
                 key={prod.id}
                 className="bg-secondary/20 rounded-3xl border border-gray-100 overflow-hidden shadow-sm flex flex-col justify-between group hover:shadow-md transition p-4"
               >
-                {prod.type === "CATALOGO" && (
-                  <div>
-                    {/* Imagem do Produto */}
-                    <Link
-                      href={`/details?id=${prod.slug}&minQty=${prod.minQuantity}&tipo=${prod.theme || "evento"}`}
-                      className="block relative h-56 bg-pink-50/50 overflow-hidden"
-                    >
-                      <img
-                        src={imageSrc}
-                        alt={prod.title}
-                        className="w-full h-full object-contain group-hover:scale-105 transition duration-300"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src =
-                            "https://images.unsplash.com/photo-1513151233558-d860c5398176?w=800";
-                        }}
-                      />
-                      {prod.badge && (
-                        <span className="absolute top-3 left-3 px-3 py-1 bg-primary text-white rounded-full text-[11px] font-bold shadow-sm">
-                          {prod.badge}
+                <div>
+                  {/* Imagem do Produto */}
+                  <Link
+                    href={productHref}
+                    className="block relative h-56 bg-pink-50/50 overflow-hidden rounded-2xl"
+                  >
+                    <img
+                      src={imageSrc}
+                      alt={prod.title}
+                      className="w-full h-full object-contain group-hover:scale-105 transition duration-300"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src =
+                          "https://unsplash.com";
+                      }}
+                    />
+                    {displayBadge && (
+                      <span className="absolute top-3 left-3 px-3 py-1 bg-primary text-white rounded-full text-[11px] font-bold shadow-sm">
+                        {displayBadge}
+                      </span>
+                    )}
+                  </Link>
+
+                  {/* Informações do Produto */}
+                  <div className="p-5">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-[11px] text-primary font-bold uppercase tracking-wider">
+                        {prod.theme === "polaroid_vintage"
+                          ? "Polaroid Vintage"
+                          : prod.theme || "Personalizado"}
+                      </span>
+                      {prod.format && (
+                        <span className="text-[11px] text-gray-400 font-medium">
+                          {prod.format}
                         </span>
                       )}
+                    </div>
+
+                    <Link href={productHref}>
+                      <h3 className="font-bold text-gray-800 text-base leading-snug hover:text-primary transition-colors">
+                        {prod.title}
+                      </h3>
                     </Link>
 
-                    {/* Informações do Produto */}
-                    <div className="p-5">
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[11px] text-primary font-bold uppercase tracking-wider">
-                          {prod.theme === "polaroid_vintage"
-                            ? `Polaroid Vintage`
-                            : prod.theme || "Personalizado"}
+                    {prod.subtitle && (
+                      <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+                        {prod.subtitle}
+                      </p>
+                    )}
+
+                    <div className="mt-4 pt-3 border-t border-gray-100 flex items-baseline justify-between">
+                      <div>
+                        <span className="text-[10px] text-gray-400 block uppercase font-bold">
+                          A partir de
                         </span>
-                        {prod.format && (
-                          <span className="text-[11px] text-gray-400 font-medium">
-                            {prod.format}
-                          </span>
-                        )}
-                      </div>
-
-                      <Link
-                        href={`/details?id=${prod.slug}&minQty=${prod.minQuantity}&tipo=${prod.theme || "evento"}`}
-                      >
-                        <h3 className="font-bold text-gray-800 text-base leading-snug hover:text-primary transition-colors">
-                          {prod.title}
-                        </h3>
-                      </Link>
-
-                      {prod.subtitle && (
-                        <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                          {prod.subtitle}
-                        </p>
-                      )}
-
-                      <div className="mt-4 pt-3 border-t border-gray-100 flex items-baseline justify-between">
-                        <div>
-                          <span className="text-[10px] text-gray-400 block uppercase font-bold">
-                            A partir de
-                          </span>
-                          <span className="text-lg font-extrabold text-gray-900">
-                            R${" "}
-                            {Number(prod.basePrice)
-                              .toFixed(2)
-                              .replace(".", ",")}
-                          </span>
-                        </div>
-                        <span className="text-xs text-gray-500 font-semibold bg-gray-100 px-2.5 py-1 rounded-full">
-                          Mín: {prod.minQuantity} un.
+                        <span className="text-lg font-extrabold text-gray-900">
+                          R${" "}
+                          {Number(prod.basePrice).toFixed(2).replace(".", ",")}
                         </span>
                       </div>
+                      <span className="text-xs text-gray-500 font-semibold bg-gray-100 px-2.5 py-1 rounded-full">
+                        Mín: {prod.minQuantity} un.
+                      </span>
                     </div>
                   </div>
-                )}
-                {/* Botão de Ação direcionando para IdeaDetails */}
+                </div>
+
+                {/* Botão de Ação */}
                 <div className="p-5 pt-0 group">
                   <Link
-                    href={`/details?id=${prod.slug}&minQty=${prod.minQuantity}&tipo=${prod.theme || "evento"}&format=${prod.format}`}
-                    className={`w-full flex items-center justify-center h-11 md:w-auto md:px-5 md:h-auto py-3 rounded-full transition-all duration-200 text-sm bg-primary text-white hover:bg-primary/90 "
+                    href={productHref}
+                    className={`w-full flex items-center justify-center gap-2 h-11 py-3 px-5 rounded-full transition-all duration-200 text-xs md:text-sm font-bold shadow-sm cursor-pointer ${
+                      isPromo
+                        ? "bg-white text-gray-900 border border-gray-200 hover:bg-gray-100"
+                        : "bg-primary text-white hover:bg-primary/90"
                     }`}
                   >
-                    <span className="font-fredoka">Personalizar e Pedir</span>
+                    <span className="font-fredoka">
+                      {isPromo ? "Garantir Campanha" : "Personalizar e Pedir"}
+                    </span>
                     <ArrowRight size={15} />
                   </Link>
                 </div>
